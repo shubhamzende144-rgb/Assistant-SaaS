@@ -131,6 +131,61 @@ class ChromaService:
             logger.error(error_msg)
             raise ChromaStoreError(error_msg) from e
 
+    def query_vectors(
+        self,
+        query_embedding: List[float],
+        college_id: str,
+        department_id: Optional[str] = None,
+        top_k: int = 5
+    ) -> Dict[str, Any]:
+        """
+        Executes semantic vector similarity search against ChromaDB collection with multi-tenant filtering.
+
+        Args:
+            query_embedding (List[float]): Dense vector representation of user query.
+            college_id (str): Target college ID for strict multi-tenant isolation.
+            department_id (Optional[str]): Target department ID. If provided, includes department chunks & college-wide chunks.
+            top_k (int): Number of top matching vector results to return.
+
+        Returns:
+            Dict[str, Any]: ChromaDB query result dictionary containing documents, metadatas, distances, and ids.
+        """
+        if self._client is None or self._collection is None:
+            self._init_client()
+
+        # Build multi-tenant metadata filter
+        if department_id:
+            where_clause = {
+                "$and": [
+                    {"college_id": college_id},
+                    {
+                        "$or": [
+                            {"department_id": department_id},
+                            {"department_id": ""}
+                        ]
+                    }
+                ]
+            }
+        else:
+            where_clause = {"college_id": college_id}
+
+        try:
+            start_time = time.time()
+            results = self._collection.query(
+                query_embeddings=[query_embedding],
+                n_results=top_k,
+                where=where_clause,
+                include=["documents", "metadatas", "distances"]
+            )
+            elapsed = time.time() - start_time
+            num_returned = len(results["ids"][0]) if results and results.get("ids") else 0
+            logger.info(f"ChromaDB Query executed in {elapsed:.3f}s | Results returned: {num_returned}")
+            return results
+        except Exception as e:
+            error_msg = f"Failed to execute vector query against ChromaDB: {str(e)}"
+            logger.error(error_msg)
+            raise ChromaStoreError(error_msg) from e
+
     def delete_document(self, document_id: str) -> None:
         """
         Deletes all vector embeddings associated with a specific document_id from ChromaDB.
