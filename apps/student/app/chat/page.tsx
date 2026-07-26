@@ -1,84 +1,118 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { StudentSidebar } from '../../components/Sidebar';
+import { api } from '../../lib/api';
 import { 
   Send, 
   Sparkles, 
   Bot, 
-  FileText, 
-  Database, 
-  BookOpen, 
   Link2, 
   Copy, 
   Check, 
   ThumbsUp, 
   ThumbsDown,
-  ExternalLink
+  ExternalLink,
+  Loader2,
+  AlertCircle
 } from 'lucide-react';
+
+interface Citation {
+  title: string;
+  document_id: string;
+  chunk_id: string;
+}
 
 interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
-  citations?: { title: string; source: string; page?: number }[];
-  mode?: string;
+  citations?: Citation[];
+  isError?: boolean;
 }
 
 export default function StudentAIChatPage() {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
-      id: '1',
-      sender: 'user',
-      text: 'What are the required topics for CS301 Midterm Exam and do I have any library books due soon?',
-      timestamp: '10:14 AM'
-    },
-    {
-      id: '2',
+      id: 'welcome_1',
       sender: 'assistant',
-      text: "Here is the information fetched from your Stanford University RAG Knowledge Base and connected Koha Library ERP:\n\n### 1. CS301 Midterm Exam Topics\nAccording to the official **CS301_Syllabus_2026.pdf** (Section 3):\n- Red-Black Trees & B-Tree indexing\n- Graph Algorithms (Dijkstra, A* Search, Minimum Spanning Trees)\n- Dynamic Programming & Greedy Approaches\n- Allowed in Exam: One A4 handwritten cheat sheet.\n\n### 2. Issued Library Books Status\nYou currently have **2 active books** checked out from Stanford Main Library:\n- **'Database System Concepts (7th Ed)'** — Due: Nov 17, 2026 (3 days remaining)\n- **'Introduction to Algorithms (CLRS)'** — Due: Dec 01, 2026",
-      timestamp: '10:14 AM',
-      mode: 'Academic RAG + ERP',
-      citations: [
-        { title: 'CS301_Syllabus_2026.pdf', source: 'Campus Knowledge Base', page: 4 },
-        { title: 'Koha Library ERP Integration', source: 'Connected Account' }
-      ]
+      text: "Hello! I am your CampusAI assistant. Ask me anything about your courses, syllabi, department policies, or campus documents.",
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);
 
   const [input, setInput] = useState('');
-  const [selectedMode, setSelectedMode] = useState<'academic' | 'erp' | 'library' | 'web'>('academic');
+  const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleSend = (textToSend?: string) => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, loading]);
+
+  const handleSend = async (textToSend?: string) => {
     const query = textToSend || input;
-    if (!query.trim()) return;
+    if (!query.trim() || loading) return;
 
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: 'user',
-      text: query,
+      text: query.trim(),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages(prev => [...prev, userMsg]);
     setInput('');
+    setLoading(true);
 
-    // Simulate AI Stream Response
-    setTimeout(() => {
+    try {
+      const response = await api.post('/chat/ask', { question: query.trim() });
+      const data = response.data;
+
       const aiMsg: ChatMessage = {
         id: (Date.now() + 1).toString(),
         sender: 'assistant',
-        text: `Based on your request "${query}" scoped to Stanford University (${selectedMode.toUpperCase()} mode):\n\nYour attendance rate for CS301 is currently **92.5%** (12/13 lectures attended). You are well above the 75% department requirement.`,
+        text: data.answer,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        mode: selectedMode,
-        citations: [
-          { title: 'Stanford ERP Attendance Service', source: 'Oracle ERP Connector' }
-        ]
+        citations: data.citations || []
       };
+
       setMessages(prev => [...prev, aiMsg]);
-    }, 600);
+    } catch (err: any) {
+      let errorText = "Unable to reach CampusAI.";
+
+      if (err.response) {
+        const status = err.response.status;
+        if (status === 401) {
+          router.push('/login');
+          return;
+        } else if (status === 429) {
+          errorText = "Too many requests. Please wait a moment.";
+        } else if (status === 500) {
+          errorText = "Server error occurred. Please try again.";
+        }
+      }
+
+      const errorMsg: ChatMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'assistant',
+        text: errorText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isError: true
+      };
+
+      setMessages(prev => [...prev, errorMsg]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const copyToClipboard = (text: string, id: string) => {
@@ -101,38 +135,10 @@ export default function StudentAIChatPage() {
             </div>
             <div>
               <h1 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                CampusAI RAG Assistant <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">ChromaDB Active</span>
+                CampusAI RAG Assistant <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">Live RAG Engine</span>
               </h1>
-              <p className="text-[11px] text-slate-400">Multi-tenant institutional query engine</p>
+              <p className="text-[11px] text-slate-400">Grounded institutional intelligence</p>
             </div>
-          </div>
-
-          {/* Mode Selector Tabs */}
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900 border border-slate-800 text-xs">
-            <button
-              onClick={() => setSelectedMode('academic')}
-              className={`px-3 py-1.5 rounded-lg transition font-medium flex items-center gap-1.5 ${
-                selectedMode === 'academic' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" /> Academic RAG
-            </button>
-            <button
-              onClick={() => setSelectedMode('erp')}
-              className={`px-3 py-1.5 rounded-lg transition font-medium flex items-center gap-1.5 ${
-                selectedMode === 'erp' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" /> ERP & Grades
-            </button>
-            <button
-              onClick={() => setSelectedMode('library')}
-              className={`px-3 py-1.5 rounded-lg transition font-medium flex items-center gap-1.5 ${
-                selectedMode === 'library' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" /> Library
-            </button>
           </div>
         </header>
 
@@ -144,24 +150,26 @@ export default function StudentAIChatPage() {
               className={`flex gap-4 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {msg.sender === 'assistant' && (
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-indigo-500/20">
-                  <Sparkles className="w-4 h-4" />
+                <div className={`w-8 h-8 rounded-xl ${msg.isError ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-gradient-to-tr from-indigo-600 to-purple-600 text-white'} flex items-center justify-center shrink-0 shadow-lg`}>
+                  {msg.isError ? <AlertCircle className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
                 </div>
               )}
 
               <div className={`space-y-3 max-w-2xl ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                {/* Bubble */}
+                {/* Message Bubble */}
                 <div
                   className={`p-4 rounded-2xl text-xs leading-relaxed ${
                     msg.sender === 'user'
                       ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg'
+                      : msg.isError
+                      ? 'bg-rose-950/40 border border-rose-800/60 text-rose-200'
                       : 'bg-slate-900/90 border border-slate-800 text-slate-200'
                   }`}
                 >
                   <div className="whitespace-pre-line">{msg.text}</div>
                 </div>
 
-                {/* Perplexity-style Collapsible Citations */}
+                {/* Collapsible Citations */}
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="p-3 rounded-xl bg-slate-950 border border-indigo-900/40 text-xs space-y-2">
                     <div className="text-[11px] font-semibold text-indigo-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -172,7 +180,7 @@ export default function StudentAIChatPage() {
                         <div key={idx} className="p-2 rounded-lg bg-slate-900/80 border border-slate-800 flex items-center justify-between text-[11px]">
                           <div>
                             <p className="font-semibold text-slate-200 line-clamp-1">{cite.title}</p>
-                            <p className="text-slate-400 text-[10px]">{cite.source} {cite.page && `• Page ${cite.page}`}</p>
+                            <p className="text-slate-400 text-[10px]">Chunk #{idx + 1}</p>
                           </div>
                           <ExternalLink className="w-3 h-3 text-indigo-400" />
                         </div>
@@ -184,7 +192,7 @@ export default function StudentAIChatPage() {
                 {/* Actions & Timestamp */}
                 <div className="flex items-center gap-3 text-[10px] text-slate-500 px-1">
                   <span>{msg.timestamp}</span>
-                  {msg.sender === 'assistant' && (
+                  {msg.sender === 'assistant' && !msg.isError && (
                     <div className="flex items-center gap-2">
                       <button onClick={() => copyToClipboard(msg.text, msg.id)} className="hover:text-slate-300">
                         {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -198,34 +206,52 @@ export default function StudentAIChatPage() {
 
               {msg.sender === 'user' && (
                 <div className="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center text-slate-300 font-bold text-xs shrink-0">
-                  SZ
+                  U
                 </div>
               )}
             </div>
           ))}
+
+          {/* Loading Indicator Bubble */}
+          {loading && (
+            <div className="flex gap-4 justify-start items-start">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-indigo-500/20 animate-pulse">
+                <Bot className="w-4 h-4" />
+              </div>
+              <div className="p-4 rounded-2xl text-xs bg-slate-900/90 border border-slate-800 text-slate-400 flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+                <span>CampusAI is thinking...</span>
+              </div>
+            </div>
+          )}
+
+          <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Bar & Prompt Pills */}
+        {/* Input Bar & Quick Action Pills */}
         <div className="p-6 max-w-4xl mx-auto w-full space-y-3">
           {/* Quick Prompt Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs no-scrollbar">
             <button
-              onClick={() => handleSend('What is my attendance percentage for CS305?')}
-              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-indigo-500/40 text-slate-300 whitespace-nowrap transition"
+              onClick={() => handleSend('What are the required topics for the midterm exam?')}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-indigo-500/40 text-slate-300 whitespace-nowrap transition disabled:opacity-50"
             >
-              📊 Check CS305 Attendance
+              📝 Midterm Exam Topics
             </button>
             <button
-              onClick={() => handleSend('Show my issued library books and return dates')}
-              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-purple-500/40 text-slate-300 whitespace-nowrap transition"
+              onClick={() => handleSend('What is the grading policy and weight breakdown?')}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-purple-500/40 text-slate-300 whitespace-nowrap transition disabled:opacity-50"
             >
-              📚 Library Books Return Date
+              📊 Grading Policy & Weights
             </button>
             <button
-              onClick={() => handleSend('What are the grading weights for CS310 final project?')}
-              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-pink-500/40 text-slate-300 whitespace-nowrap transition"
+              onClick={() => handleSend('What are the rules for computer science laboratory access?')}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-full bg-slate-900 border border-slate-800 hover:border-pink-500/40 text-slate-300 whitespace-nowrap transition disabled:opacity-50"
             >
-              📝 CS310 Grading Policy
+              💻 Lab Guidelines
             </button>
           </div>
 
@@ -241,15 +267,16 @@ export default function StudentAIChatPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={`Ask CampusAI anything in ${selectedMode.toUpperCase()} mode...`}
-              className="w-full pl-4 pr-12 py-3.5 rounded-2xl border border-slate-800 bg-slate-900 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xl"
+              disabled={loading}
+              placeholder={loading ? "CampusAI is processing your query..." : "Ask CampusAI anything..."}
+              className="w-full pl-4 pr-12 py-3.5 rounded-2xl border border-slate-800 bg-slate-900 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xl disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={loading || !input.trim()}
               className="absolute right-2.5 p-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white transition disabled:opacity-40"
             >
-              <Send className="w-4 h-4" />
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
         </div>
