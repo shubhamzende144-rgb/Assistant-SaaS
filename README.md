@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Assistant-SaaS
 # AI Campus Assistant SaaS - Project Bootstrap
 
@@ -579,3 +580,88 @@ Do NOT create authentication implementation.
 Only generate a professional enterprise project architecture with folders, starter files, configuration, database models, interface definitions, and detailed documentation.
 
 The result should look like a production-ready SaaS project that can be developed module by module in future prompts.
+=======
+# 🎓 CampusAI - Enterprise AI Campus Assistant SaaS
+
+CampusAI is a multi-tenant, enterprise-grade AI SaaS platform designed for higher education institutions. Each college gets an isolated, secure workspace with AI capabilities powered by RAG (Retrieval-Augmented Generation), connected to campus software systems (ERP, LMS, Library, Email, Documents).
+
+---
+
+## 🏛️ Monorepo Architecture
+
+```
+campus-ai/
+├── apps/
+│   ├── landing/          # Public marketing & pricing site (Next.js 15)
+│   ├── student/          # Student web portal & AI chat (Next.js 15)
+│   ├── admin/            # College admin control panel (Next.js 15)
+│   └── super-admin/      # SaaS platform management (Next.js 15)
+├── backend/              # FastAPI modular backend (Python 3.11)
+├── packages/
+│   ├── ui/               # Shared shadcn/ui React components
+│   ├── types/            # Shared TypeScript type definitions
+│   ├── auth/             # Shared RBAC & JWT token utilities
+│   └── sdk/              # TypeScript API Client SDK
+├── database/             # SQLAlchemy schemas & Alembic migrations
+├── docker/               # Container configurations & scripts
+├── docs/                 # System design & architecture documentation
+├── scripts/              # Setup, seed, & utility scripts
+└── storage/              # Local file system storage structure
+```
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js >= 18.x & npm / pnpm
+- Python >= 3.11 & virtualenv
+- Docker & Docker Compose
+
+### 1. Clone & Configure
+```bash
+cp .env.example .env
+```
+
+### 2. Start Services via Docker
+```bash
+make docker-up
+```
+
+### 3. Run Migrations
+```bash
+make db-migrate
+```
+
+### 4. Run Development Servers
+```bash
+make dev
+```
+
+- **Landing**: [http://localhost:3000](http://localhost:3000)
+- **Student Portal**: [http://localhost:3001](http://localhost:3001)
+- **College Admin**: [http://localhost:3002](http://localhost:3002)
+- **Super Admin**: [http://localhost:3003](http://localhost:3003)
+- **Backend Swagger API**: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+---
+
+## 🔒 Multi-Tenant Security & Isolation
+- **Database Level**: Foreign key isolation (`college_id`) on all campus tables.
+- **Vector Database**: Dedicated ChromaDB collection namespace per college (`campus_ai_{college_id}`).
+- **Authentication**: JWT token signed with institutional context and role-based permissions.
+
+---
+
+## 📚 Technical Documentation
+For full architectural details, see the [`docs/`](./docs) directory:
+- [System Architecture](./docs/architecture.md)
+- [Backend Flow & APIs](./docs/backend_flow.md)
+- [Frontend Portal Design](./docs/frontend_flow.md)
+- [Authentication & RBAC](./docs/auth_flow.md)
+- [Database Schema](./docs/database_design.md)
+- [RAG Pipeline Design](./docs/rag_design.md)
+- [Connector Architecture](./docs/connector_architecture.md)
+- [Deployment Strategy](./docs/deployment_strategy.md)
+- [Coding Standards](./docs/coding_standards.md)
+>>>>>>> 11a42eb (feat: initial project bootstrap for CampusAI enterprise multi-tenant SaaS)

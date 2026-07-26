@@ -1,0 +1,44 @@
+{
+  "name": "campus-ai-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CampusAI - Enterprise AI Assistant Platform for Higher Education",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:landing\" \"npm run dev:student\" \"npm run dev:admin\" \"npm run dev:super-admin\" \"npm run dev:backend\"",
+    "dev:landing": "npm --prefix apps/landing run dev",
+    "dev:student": "npm --prefix apps/student run dev",
+    "dev:admin": "npm --prefix apps/admin run dev",
+    "dev:super-admin": "npm --prefix apps/super-admin run dev",
+    "dev:backend": "cd backend && uvicorn main:app --reload --port 8000",
+    "build": "npm run build:packages && npm run build:apps",
+    "build:packages": "npm --prefix packages/types run build && npm --prefix packages/ui run build && npm --prefix packages/auth run build && npm --prefix packages/sdk run build",
+    "build:apps": "npm --prefix apps/landing run build && npm --prefix apps/student run build && npm --prefix apps/admin run build && npm --prefix apps/super-admin run build",
+    "lint": "npm run lint:apps",
+    "lint:apps": "npm --prefix apps/landing run lint && npm --prefix apps/student run lint && npm --prefix apps/admin run lint && npm --prefix apps/super-admin run lint",
+    "db:migrate": "cd backend && alembic upgrade head",
+    "db:rollback": "cd backend && alembic downgrade -1",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.5"
+  },
+  "keywords": [
+    "rag",
+    "ai",
+    "education",
+    "saas",
+    "multi-tenant",
+    "fastapi",
+    "nextjs",
+    "chromadb"
+  ],
+  "author": "CampusAI Team",
+  "license": "UNLICENSED"
+}
