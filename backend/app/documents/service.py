@@ -1,6 +1,7 @@
 import os
 import uuid
 import logging
+from datetime import datetime
 from typing import List, Optional
 from fastapi import HTTPException, status, UploadFile
 from sqlalchemy.orm import Session
@@ -8,6 +9,7 @@ from database.repositories.document_repository import DocumentRepository
 from database.repositories.college_repository import CollegeRepository
 from database.repositories.department_repository import DepartmentRepository
 from database.models import Document, User
+from app.processing.pdf_extractor import extract_text, PDFExtractionError
 from .schemas import DocumentResponse
 
 logger = logging.getLogger(__name__)
@@ -18,7 +20,7 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 STORAGE_BASE_DIR = os.getenv("LOCAL_STORAGE_BASE_PATH", "./storage")
 
 class DocumentService:
-    """Service class encapsulating Document file upload and metadata management."""
+    """Service class encapsulating Document file upload, metadata management, and PDF text extraction."""
 
     def __init__(self, db: Session):
         self.db = db
@@ -34,7 +36,9 @@ class DocumentService:
         department_id: Optional[str] = None
     ) -> DocumentResponse:
         """
-        Uploads a PDF document to local storage and saves metadata to PostgreSQL.
+        Uploads a PDF document to local storage, saves metadata in PostgreSQL,
+        and executes PyMuPDF text extraction updating document processing status.
+
         Restricted to Admin / Super Admin roles.
         """
         college_id = current_user.college_id
@@ -91,7 +95,7 @@ class DocumentService:
         with open(target_file_path, "wb") as f:
             f.write(file_bytes)
 
-        # 5. Save Metadata in PostgreSQL
+        # 5. Save Initial Metadata in PostgreSQL
         doc_attributes = {
             "id": doc_id,
             "college_id": college_id,
@@ -106,7 +110,31 @@ class DocumentService:
         }
 
         doc = self.doc_repo.create(doc_attributes)
-        logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) saved at {target_file_path}")
+        logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) uploaded to {target_file_path}")
+
+        # 6. Execute PDF Text Extraction & Status Lifecycle (PROCESSING -> PROCESSED / FAILED)
+        try:
+            doc = self.doc_repo.update(doc, {"status": "processing"})
+            logger.info(f"Document '{doc.id}' status updated to PROCESSING")
+
+            extracted_text = extract_text(target_file_path)
+
+            doc = self.doc_repo.update(doc, {
+                "status": "processed",
+                "processed_at": datetime.utcnow()
+            })
+            logger.info(
+                f"Document '{doc.id}' status updated to PROCESSED. "
+                f"Extracted total {len(extracted_text)} characters."
+            )
+
+        except PDFExtractionError as pe:
+            logger.error(f"PDF extraction failed for document '{doc.id}': {pe}")
+            doc = self.doc_repo.update(doc, {"status": "failed"})
+
+        except Exception as e:
+            logger.error(f"Unexpected error during PDF text extraction for document '{doc.id}': {e}")
+            doc = self.doc_repo.update(doc, {"status": "failed"})
 
         return DocumentResponse.model_validate(doc)
 
