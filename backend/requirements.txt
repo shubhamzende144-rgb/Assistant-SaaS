@@ -27,6 +27,7 @@ markdown>=3.6
 
 # Security & Authentication
 PyJWT>=2.8.0
+pwdlib[argon2]>=0.2.0
 passlib[bcrypt]>=1.7.4
 python-multipart>=0.0.9
 
