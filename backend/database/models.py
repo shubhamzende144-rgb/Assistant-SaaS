@@ -32,6 +32,7 @@ class College(Base):
     users: Mapped[List["User"]] = relationship("User", back_populates="college", cascade="all, delete-orphan")
     departments: Mapped[List["Department"]] = relationship("Department", back_populates="college", cascade="all, delete-orphan")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="college", cascade="all, delete-orphan")
+    documents: Mapped[List["Document"]] = relationship("Document", back_populates="college", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_colleges_status_name", "status", "name"),
@@ -56,6 +57,7 @@ class User(Base):
 
     # Relationships
     college: Mapped["College"] = relationship("College", back_populates="users")
+    documents: Mapped[List["Document"]] = relationship("Document", back_populates="uploader")
 
     __table_args__ = (
         Index("ix_users_college_email", "college_id", "email"),
@@ -80,6 +82,7 @@ class Department(Base):
     # Relationships
     college: Mapped["College"] = relationship("College", back_populates="departments")
     courses: Mapped[List["Course"]] = relationship("Course", back_populates="department", cascade="all, delete-orphan")
+    documents: Mapped[List["Document"]] = relationship("Document", back_populates="department")
 
     __table_args__ = (
         Index("ix_departments_college_code", "college_id", "code", unique=True),
@@ -110,4 +113,32 @@ class Course(Base):
         Index("ix_courses_college_code", "college_id", "code", unique=True),
         Index("ix_courses_college_dept", "college_id", "department_id"),
         Index("ix_courses_college_status", "college_id", "status"),
+    )
+
+
+class Document(Base):
+    """SQLAlchemy 2.0 Declarative Model for Document metadata entities."""
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    college_id: Mapped[str] = mapped_column(String(36), ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False, index=True)
+    uploaded_by: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    department_id: Mapped[Optional[str]] = mapped_column(String(36), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True, index=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    file_path: Mapped[str] = mapped_column(Text, nullable=False)
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False, default="application/pdf")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="uploaded", index=True)  # uploaded / processing / processed / error
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    processed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    # Relationships
+    college: Mapped["College"] = relationship("College", back_populates="documents")
+    uploader: Mapped[Optional["User"]] = relationship("User", back_populates="documents")
+    department: Mapped[Optional["Department"]] = relationship("Department", back_populates="documents")
+
+    __table_args__ = (
+        Index("ix_documents_college_dept", "college_id", "department_id"),
+        Index("ix_documents_college_status", "college_id", "status"),
     )
