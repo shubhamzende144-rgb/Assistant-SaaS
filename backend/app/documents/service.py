@@ -6,10 +6,12 @@ from typing import List, Optional
 from fastapi import HTTPException, status, UploadFile
 from sqlalchemy.orm import Session
 from database.repositories.document_repository import DocumentRepository
+from database.repositories.document_chunk_repository import DocumentChunkRepository
 from database.repositories.college_repository import CollegeRepository
 from database.repositories.department_repository import DepartmentRepository
 from database.models import Document, User
 from app.processing.pdf_extractor import extract_text, PDFExtractionError
+from app.processing.chunker import chunk_text
 from .schemas import DocumentResponse
 
 logger = logging.getLogger(__name__)
@@ -20,11 +22,12 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 STORAGE_BASE_DIR = os.getenv("LOCAL_STORAGE_BASE_PATH", "./storage")
 
 class DocumentService:
-    """Service class encapsulating Document file upload, metadata management, and PDF text extraction."""
+    """Service class encapsulating Document file upload, text extraction, chunking, and metadata management."""
 
     def __init__(self, db: Session):
         self.db = db
         self.doc_repo = DocumentRepository(db)
+        self.chunk_repo = DocumentChunkRepository(db)
         self.college_repo = CollegeRepository(db)
         self.dept_repo = DepartmentRepository(db)
 
@@ -37,7 +40,7 @@ class DocumentService:
     ) -> DocumentResponse:
         """
         Uploads a PDF document to local storage, saves metadata in PostgreSQL,
-        and executes PyMuPDF text extraction updating document processing status.
+        executes text extraction and chunking, and persists chunks to PostgreSQL.
 
         Restricted to Admin / Super Admin roles.
         """
@@ -112,28 +115,52 @@ class DocumentService:
         doc = self.doc_repo.create(doc_attributes)
         logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) uploaded to {target_file_path}")
 
-        # 6. Execute PDF Text Extraction & Status Lifecycle (PROCESSING -> PROCESSED / FAILED)
+        # 6. Execute PDF Text Extraction & Chunking Pipeline
         try:
             doc = self.doc_repo.update(doc, {"status": "processing"})
             logger.info(f"Document '{doc.id}' status updated to PROCESSING")
 
+            # Extract text
             extracted_text = extract_text(target_file_path)
+
+            # Chunk text
+            raw_chunks = chunk_text(extracted_text, chunk_size=1000, chunk_overlap=100)
+
+            # Persist chunks to PostgreSQL
+            chunks_payload = [
+                {
+                    "id": str(uuid.uuid4()),
+                    "document_id": doc.id,
+                    "chunk_index": idx,
+                    "text": chunk_body,
+                    "character_count": len(chunk_body)
+                }
+                for idx, chunk_body in enumerate(raw_chunks)
+            ]
+
+            if chunks_payload:
+                created_chunks = self.chunk_repo.create_many(chunks_payload)
+                num_chunks = len(created_chunks)
+                avg_chunk_size = sum(c.character_count for c in created_chunks) // num_chunks
+                logger.info(
+                    f"Document '{doc.id}' successfully chunked & persisted to DB: "
+                    f"Total Chunks: {num_chunks}, Average Chunk Size: {avg_chunk_size} characters."
+                )
+            else:
+                logger.warning(f"No text chunks generated for Document '{doc.id}'.")
 
             doc = self.doc_repo.update(doc, {
                 "status": "processed",
                 "processed_at": datetime.utcnow()
             })
-            logger.info(
-                f"Document '{doc.id}' status updated to PROCESSED. "
-                f"Extracted total {len(extracted_text)} characters."
-            )
+            logger.info(f"Document '{doc.id}' status updated to PROCESSED.")
 
         except PDFExtractionError as pe:
             logger.error(f"PDF extraction failed for document '{doc.id}': {pe}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
         except Exception as e:
-            logger.error(f"Unexpected error during PDF text extraction for document '{doc.id}': {e}")
+            logger.error(f"Unexpected error during PDF text processing/chunking for document '{doc.id}': {e}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
         return DocumentResponse.model_validate(doc)
@@ -174,7 +201,7 @@ class DocumentService:
         return DocumentResponse.model_validate(doc)
 
     def delete_document(self, current_user: User, document_id: str) -> None:
-        """Delete document physical file and PostgreSQL metadata record."""
+        """Delete document physical file and PostgreSQL metadata record (chunks deleted via CASCADE)."""
         doc = self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
@@ -195,6 +222,6 @@ class DocumentService:
             except Exception as e:
                 logger.error(f"Failed to remove file '{doc.file_path}': {e}")
 
-        # Delete database record
+        # Delete database record (chunks cascade delete automatically)
         self.doc_repo.delete(document_id)
         logger.info(f"Document '{document_id}' and file '{doc.file_path}' deleted by user {current_user.id}")

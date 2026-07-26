@@ -137,8 +137,28 @@ class Document(Base):
     college: Mapped["College"] = relationship("College", back_populates="documents")
     uploader: Mapped[Optional["User"]] = relationship("User", back_populates="documents")
     department: Mapped[Optional["Department"]] = relationship("Department", back_populates="documents")
+    chunks: Mapped[List["DocumentChunk"]] = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_documents_college_dept", "college_id", "department_id"),
         Index("ix_documents_college_status", "college_id", "status"),
+    )
+
+
+class DocumentChunk(Base):
+    """SQLAlchemy 2.0 Declarative Model for Document text chunks."""
+    __tablename__ = "document_chunks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    document_id: Mapped[str] = mapped_column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    character_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+    # Relationships
+    document: Mapped["Document"] = relationship("Document", back_populates="chunks")
+
+    __table_args__ = (
+        Index("ix_document_chunks_doc_index", "document_id", "chunk_index", unique=True),
     )
