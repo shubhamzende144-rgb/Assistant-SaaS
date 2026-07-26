@@ -14,6 +14,7 @@ from database.models import Document, User
 from app.processing.pdf_extractor import extract_text, PDFExtractionError
 from app.processing.chunker import chunk_text
 from app.processing.embedder import EmbeddingService, EmbeddingGenerationError
+from app.vectorstore.chroma_service import ChromaService, ChromaStoreError
 from .schemas import DocumentResponse
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,10 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 STORAGE_BASE_DIR = os.getenv("LOCAL_STORAGE_BASE_PATH", "./storage")
 
 class DocumentService:
-    """Service class encapsulating Document file upload, text extraction, semantic chunking, and embedding generation."""
+    """
+    Service class encapsulating Document file upload, text extraction, semantic chunking,
+    embedding generation, and ChromaDB vector persistence.
+    """
 
     def __init__(self, db: Session):
         self.db = db
@@ -42,8 +46,8 @@ class DocumentService:
     ) -> DocumentResponse:
         """
         Uploads a PDF document to local storage, saves metadata in PostgreSQL,
-        executes text extraction, chunking, and in-memory vector embedding generation,
-        persisting chunks to PostgreSQL with transaction safety.
+        executes text extraction, chunking, embedding generation, and ChromaDB vector persistence
+        with full transaction rollback safety.
 
         Restricted to Admin / Super Admin roles.
         """
@@ -118,15 +122,15 @@ class DocumentService:
         doc = self.doc_repo.create(doc_attributes)
         logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) uploaded to {target_file_path}")
 
-        # 6. Execute PDF Text Extraction, Chunking, & In-Memory Embedding Pipeline
+        # 6. Execute Extraction -> Chunking -> Embedding -> ChromaDB Persistence Pipeline
         try:
             doc = self.doc_repo.update(doc, {"status": "processing"})
             logger.info(f"Document '{doc.id}' status updated to PROCESSING")
 
-            # Extract text
+            # Step 6.1: Extract text from PDF
             extracted_text = extract_text(target_file_path)
 
-            # Chunk text (Target 900, Max 1000, Min 500, Overlap 100)
+            # Step 6.2: Chunk text (Target 900, Max 1000, Min 500, Overlap 100)
             raw_chunks = chunk_text(
                 extracted_text, 
                 target_size=900, 
@@ -135,7 +139,7 @@ class DocumentService:
                 overlap=100
             )
 
-            # Persist chunks to PostgreSQL
+            # Step 6.3: Persist chunks to PostgreSQL
             chunks_payload = [
                 {
                     "id": str(uuid.uuid4()),
@@ -156,20 +160,52 @@ class DocumentService:
                     f"Total Chunks: {num_chunks}, Average Chunk Size: {avg_chunk_size} characters."
                 )
 
-                # Generate in-memory vector embeddings
+                # Step 6.4: Generate vector embeddings
                 embedder = EmbeddingService.get_instance()
                 chunk_texts = [c.text for c in created_chunks]
 
                 emb_start = time.time()
-                in_memory_embeddings = embedder.generate_embeddings(chunk_texts)
+                embeddings = embedder.generate_embeddings(chunk_texts)
                 emb_elapsed = time.time() - emb_start
-                emb_dim = len(in_memory_embeddings[0]) if in_memory_embeddings else 0
+                emb_dim = len(embeddings[0]) if embeddings else 0
 
                 logger.info(
                     f"Embedding Pipeline for Document '{doc.id}': "
-                    f"Processed {len(in_memory_embeddings)} chunks | "
+                    f"Processed {len(embeddings)} chunks | "
                     f"Embedding Dimension: {emb_dim}d | "
                     f"Processing Time: {emb_elapsed:.3f}s"
+                )
+
+                # Step 6.5: Store vectors & metadata in ChromaDB
+                chroma_service = ChromaService.get_instance()
+                chunk_ids = [c.id for c in created_chunks]
+                metadatas = [
+                    {
+                        "document_id": doc.id,
+                        "chunk_id": c.id,
+                        "college_id": doc.college_id,
+                        "department_id": doc.department_id if doc.department_id else "",
+                        "chunk_index": c.chunk_index,
+                        "title": doc.title
+                    }
+                    for c in created_chunks
+                ]
+
+                chroma_start = time.time()
+                num_stored = chroma_service.add_chunks(
+                    chunk_ids=chunk_ids,
+                    texts=chunk_texts,
+                    embeddings=embeddings,
+                    metadatas=metadatas
+                )
+                chroma_elapsed = time.time() - chroma_start
+                col_count = chroma_service.collection_count()
+
+                logger.info(
+                    f"ChromaDB Persistence for Document '{doc.id}': "
+                    f"Stored {num_stored} vectors | "
+                    f"Collection Total: {col_count} vectors | "
+                    f"Processing Time: {chroma_elapsed:.3f}s"
                 )
             else:
                 logger.warning(f"No text chunks generated for Document '{doc.id}'.")
@@ -190,9 +226,14 @@ class DocumentService:
             logger.error(f"Embedding generation failed for document '{doc.id}': {ee}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
+        except ChromaStoreError as cse:
+            self.db.rollback()
+            logger.error(f"ChromaDB storage failed for document '{doc.id}': {cse}")
+            doc = self.doc_repo.update(doc, {"status": "failed"})
+
         except Exception as e:
             self.db.rollback()
-            logger.error(f"Unexpected error during PDF text processing/chunking/embedding for document '{doc.id}': {e}")
+            logger.error(f"Unexpected error during RAG pipeline processing for document '{doc.id}': {e}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
         return DocumentResponse.model_validate(doc)
@@ -233,7 +274,7 @@ class DocumentService:
         return DocumentResponse.model_validate(doc)
 
     def delete_document(self, current_user: User, document_id: str) -> None:
-        """Delete document physical file and PostgreSQL metadata record (chunks deleted via CASCADE)."""
+        """Delete document physical file, PostgreSQL metadata record, and ChromaDB vector embeddings."""
         doc = self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
@@ -247,13 +288,20 @@ class DocumentService:
                 detail="Cannot delete document of another college institution"
             )
 
-        # Remove file from disk
+        # 1. Remove vectors from ChromaDB
+        try:
+            chroma_service = ChromaService.get_instance()
+            chroma_service.delete_document(document_id)
+        except Exception as ce:
+            logger.error(f"Error removing ChromaDB vectors for document '{document_id}': {ce}")
+
+        # 2. Remove file from disk
         if os.path.exists(doc.file_path):
             try:
                 os.remove(doc.file_path)
             except Exception as e:
                 logger.error(f"Failed to remove file '{doc.file_path}': {e}")
 
-        # Delete database record (chunks cascade delete automatically)
+        # 3. Delete database record (chunks cascade delete automatically)
         self.doc_repo.delete(document_id)
-        logger.info(f"Document '{document_id}' and file '{doc.file_path}' deleted by user {current_user.id}")
+        logger.info(f"Document '{document_id}', physical file, and ChromaDB vectors deleted by user {current_user.id}")

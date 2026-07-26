@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+
+# Storage & Uploads
+storage/
+storage/chroma/
+storage/documents/
+*.db
+*.sqlite
+
+# Environment
+.env
+.env.local
