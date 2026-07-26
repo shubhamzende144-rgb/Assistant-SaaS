@@ -1,6 +1,6 @@
 from .router import router
 from .service import AuthService
-from .schemas import LoginRequest, RegisterRequest, Token, TokenData
+from .schemas import LoginRequest, RegisterRequest, Token, TokenData, UserProfileResponse
 from .security import (
     verify_password, 
     get_password_hash, 
@@ -17,6 +17,7 @@ __all__ = [
     "RegisterRequest",
     "Token",
     "TokenData",
+    "UserProfileResponse",
     "verify_password",
     "get_password_hash",
     "create_access_token",

@@ -4,7 +4,8 @@ from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from database.repositories.user_repository import UserRepository
-from .schemas import LoginRequest, RegisterRequest, Token
+from database.models import User
+from .schemas import LoginRequest, RegisterRequest, Token, UserProfileResponse
 from .security import verify_password, create_access_token, create_refresh_token
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,25 @@ class AuthService:
             access_token=access_token,
             refresh_token=refresh_token,
             token_type="Bearer"
+        )
+
+    def get_user_profile(self, user: User) -> UserProfileResponse:
+        """
+        Formats user entity with college details into UserProfileResponse.
+        """
+        college_name = user.college.name if user.college else None
+        college_slug = user.college.slug if user.college else None
+
+        return UserProfileResponse(
+            id=str(user.id),
+            full_name=user.full_name,
+            email=user.email,
+            role=user.role,
+            college_id=str(user.college_id),
+            college_name=college_name,
+            college_slug=college_slug,
+            email_verified=user.email_verified,
+            last_login=user.last_login,
         )
 
     def register_user(self, register_data: RegisterRequest) -> Optional[Token]:
