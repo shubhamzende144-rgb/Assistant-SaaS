@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from config.settings import settings
 from middleware.tenant_middleware import MultiTenantMiddleware
 from api.v1.router import api_v1_router
+from app.auth.router import router as auth_router
+from app.departments.router import router as departments_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -22,6 +24,10 @@ app.add_middleware(
 
 # Multi-Tenant Scoping Middleware
 app.add_middleware(MultiTenantMiddleware)
+
+# Include Auth and Department Module Routers
+app.include_router(auth_router)
+app.include_router(departments_router)
 
 # Include API v1 Router
 app.include_router(api_v1_router)

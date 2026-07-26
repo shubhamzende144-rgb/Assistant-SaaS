@@ -30,6 +30,7 @@ class College(Base):
 
     # Relationships
     users: Mapped[List["User"]] = relationship("User", back_populates="college", cascade="all, delete-orphan")
+    departments: Mapped[List["Department"]] = relationship("Department", back_populates="college", cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_colleges_status_name", "status", "name"),
@@ -58,4 +59,27 @@ class User(Base):
     __table_args__ = (
         Index("ix_users_college_email", "college_id", "email"),
         Index("ix_users_college_role", "college_id", "role"),
+    )
+
+
+class Department(Base):
+    """SQLAlchemy 2.0 Declarative Model for Department entities."""
+    __tablename__ = "departments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    college_id: Mapped[str] = mapped_column(String(36), ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    code: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    head_of_department: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", index=True)  # active / inactive
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    # Relationships
+    college: Mapped["College"] = relationship("College", back_populates="departments")
+
+    __table_args__ = (
+        Index("ix_departments_college_code", "college_id", "code", unique=True),
+        Index("ix_departments_college_status", "college_id", "status"),
     )
