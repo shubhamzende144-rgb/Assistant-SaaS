@@ -7,6 +7,7 @@ from app.auth.router import router as auth_router
 from app.departments.router import router as departments_router
 from app.courses.router import router as courses_router
 from app.documents.router import router as documents_router
+from app.chat.router import router as chat_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -27,11 +28,12 @@ app.add_middleware(
 # Multi-Tenant Scoping Middleware
 app.add_middleware(MultiTenantMiddleware)
 
-# Include Auth, Department, Course, and Document Module Routers
+# Include Auth, Department, Course, Document, and Chat Module Routers
 app.include_router(auth_router)
 app.include_router(departments_router)
 app.include_router(courses_router)
 app.include_router(documents_router)
+app.include_router(chat_router)
 
 # Include API v1 Router
 app.include_router(api_v1_router)
