@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Optional
-from sqlalchemy import String, Text, DateTime, Index
-from sqlalchemy.orm import Mapped, mapped_column
+from typing import Optional, List
+from sqlalchemy import String, Text, Boolean, DateTime, ForeignKey, Index
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from database.base import Base
 
 def generate_uuid() -> str:
@@ -28,6 +28,34 @@ class College(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
+    # Relationships
+    users: Mapped[List["User"]] = relationship("User", back_populates="college", cascade="all, delete-orphan")
+
     __table_args__ = (
         Index("ix_colleges_status_name", "status", "name"),
+    )
+
+
+class User(Base):
+    """SQLAlchemy 2.0 Declarative Model for User entities."""
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    college_id: Mapped[str] = mapped_column(String(36), ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False, index=True)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(50), nullable=False, default="student", index=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active", index=True)  # active / inactive / suspended
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_login: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    # Relationships
+    college: Mapped["College"] = relationship("College", back_populates="users")
+
+    __table_args__ = (
+        Index("ix_users_college_email", "college_id", "email"),
+        Index("ix_users_college_role", "college_id", "role"),
     )
