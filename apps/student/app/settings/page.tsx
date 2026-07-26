@@ -6,8 +6,6 @@ import {
   Settings, 
   Sparkles, 
   Moon, 
-  ShieldCheck, 
-  Database, 
   Save,
   CheckCircle2
 } from 'lucide-react';

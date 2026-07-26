@@ -12,8 +12,7 @@ import {
   Settings, 
   GraduationCap,
   Sparkles,
-  LogOut,
-  ChevronRight
+  LogOut
 } from 'lucide-react';
 
 export function StudentSidebar() {

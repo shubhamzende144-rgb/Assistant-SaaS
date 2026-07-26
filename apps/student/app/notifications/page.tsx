@@ -6,11 +6,8 @@ import {
   Bell, 
   BookOpen, 
   Calendar, 
-  AlertTriangle, 
-  Info, 
   CheckCircle2, 
   Trash2,
-  Clock,
   Sparkles
 } from 'lucide-react';
 

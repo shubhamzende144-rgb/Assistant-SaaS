@@ -1,16 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { 
   GraduationCap, 
-  Sparkles, 
   ArrowRight, 
   Lock, 
   Mail, 
   Building2, 
   ShieldCheck, 
-  KeyRound,
   CheckCircle
 } from 'lucide-react';
 
@@ -18,7 +15,7 @@ export default function StudentLoginPage() {
   const [email, setEmail] = useState('shubham@stanford.edu');
   const [password, setPassword] = useState('••••••••••••');
   const [college, setCollege] = useState('stanford');
-  const [authMode, setAuthMode] = useState<'password' | 'magic'>('password');
+  const [authMode] = useState<'password' | 'magic'>('password');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 

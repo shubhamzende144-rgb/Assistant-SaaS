@@ -10,10 +10,7 @@ import {
   Mail, 
   HardDrive, 
   CheckCircle2, 
-  RefreshCw, 
-  AlertCircle,
-  ExternalLink,
-  ShieldCheck
+  RefreshCw
 } from 'lucide-react';
 
 export default function StudentConnectionsPage() {

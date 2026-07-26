@@ -4,14 +4,8 @@ import React from 'react';
 import { StudentSidebar } from '../../components/Sidebar';
 import { 
   User, 
-  Mail, 
   GraduationCap, 
-  Calendar, 
-  Building2, 
   ShieldCheck, 
-  Clock, 
-  KeyRound,
-  BookOpen,
   Award,
   CheckCircle2
 } from 'lucide-react';

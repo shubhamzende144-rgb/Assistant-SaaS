@@ -6,20 +6,15 @@ import {
   Send, 
   Sparkles, 
   Bot, 
-  User, 
   FileText, 
   Database, 
   BookOpen, 
   Link2, 
-  Globe, 
   Copy, 
   Check, 
   ThumbsUp, 
   ThumbsDown,
-  RefreshCw,
-  PlusCircle,
-  ExternalLink,
-  ChevronDown
+  ExternalLink
 } from 'lucide-react';
 
 interface ChatMessage {

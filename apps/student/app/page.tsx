@@ -8,13 +8,9 @@ import {
   Bot, 
   BookOpen, 
   Calendar, 
-  CheckCircle2, 
   Clock, 
   Link2, 
   TrendingUp, 
-  ArrowUpRight,
-  AlertCircle,
-  FileText,
   ChevronRight
 } from 'lucide-react';
 
@@ -100,7 +96,7 @@ export default function StudentDashboardPage() {
           <div className="lg:col-span-2 space-y-4 p-6 rounded-2xl bg-slate-900/60 border border-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-indigo-400" /> Today's Class Schedule
+                <Calendar className="w-4 h-4 text-indigo-400" /> Today&apos;s Class Schedule
               </h2>
               <span className="text-xs text-slate-400">Monday, Nov 14</span>
             </div>
