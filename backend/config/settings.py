@@ -1,4 +1,4 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Optional
 
 class Settings(BaseSettings):
@@ -9,11 +9,16 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "default-secret-key-change-in-production"
 
     # PostgreSQL Database
-    DATABASE_URL: str = "postgresql://campus_admin:campus_secure_password@localhost:5432/campus_ai_db"
+    POSTGRES_USER: str = "shubhamzende"
+    POSTGRES_PASSWORD: str = ""
+    POSTGRES_DB: str = "campus_ai"
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = 5432
+    DATABASE_URL: str = "postgresql+psycopg2://shubhamzende@localhost:5432/campus_ai"
 
     # Chroma Vector DB
     CHROMADB_HOST: str = "localhost"
-    CHROMADB_PORT: int = 8000
+    CHROMADB_PORT: int = 8001
     CHROMADB_PATH: str = "./data/chromadb"
     CHROMADB_COLLECTION_PREFIX: str = "campus_ai_"
 
@@ -33,8 +38,6 @@ class Settings(BaseSettings):
     OPENAI_MODEL_NAME: str = "gpt-4o-mini"
     EMBEDDING_MODEL_NAME: str = "all-MiniLM-L6-v2"
 
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=True)
 
 settings = Settings()

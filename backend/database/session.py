@@ -1,36 +1,30 @@
-from contextlib import contextmanager
+from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session
-from config.settings import settings
+from .config import db_settings
 
+# SQLAlchemy 2.0 Engine creation with psycopg v3 driver support
 engine = create_engine(
-    settings.DATABASE_URL,
+    db_settings.DATABASE_URL,
+    pool_size=db_settings.DB_POOL_SIZE,
+    max_overflow=db_settings.DB_MAX_OVERFLOW,
+    pool_recycle=db_settings.DB_POOL_RECYCLE,
     pool_pre_ping=True,
-    pool_size=20,
-    max_overflow=30,
-    pool_recycle=1800,
-    echo=settings.ENVIRONMENT == "development",
+    echo=db_settings.DB_ECHO,
 )
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# SessionLocal factory
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine,
+    expire_on_commit=False,
+)
 
-def get_db():
-    """FastAPI Dependency yielding a transactional DB session."""
+def get_db() -> Generator[Session, None, None]:
+    """FastAPI Dependency for database session management."""
     db = SessionLocal()
     try:
         yield db
-    finally:
-        db.close()
-
-@contextmanager
-def get_db_context():
-    """Context manager helper for non-API background tasks & repository testing."""
-    db = SessionLocal()
-    try:
-        yield db
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
     finally:
         db.close()
