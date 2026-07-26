@@ -22,7 +22,7 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 STORAGE_BASE_DIR = os.getenv("LOCAL_STORAGE_BASE_PATH", "./storage")
 
 class DocumentService:
-    """Service class encapsulating Document file upload, text extraction, chunking, and metadata management."""
+    """Service class encapsulating Document file upload, text extraction, semantic chunking, and metadata management."""
 
     def __init__(self, db: Session):
         self.db = db
@@ -40,7 +40,8 @@ class DocumentService:
     ) -> DocumentResponse:
         """
         Uploads a PDF document to local storage, saves metadata in PostgreSQL,
-        executes text extraction and chunking, and persists chunks to PostgreSQL.
+        executes text extraction and chunking (target 900, max 1000, min 500, overlap 100),
+        and persists chunks to PostgreSQL with transaction rollback safety.
 
         Restricted to Admin / Super Admin roles.
         """
@@ -115,7 +116,7 @@ class DocumentService:
         doc = self.doc_repo.create(doc_attributes)
         logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) uploaded to {target_file_path}")
 
-        # 6. Execute PDF Text Extraction & Chunking Pipeline
+        # 6. Execute PDF Text Extraction & Semantic Chunking Pipeline
         try:
             doc = self.doc_repo.update(doc, {"status": "processing"})
             logger.info(f"Document '{doc.id}' status updated to PROCESSING")
@@ -123,8 +124,14 @@ class DocumentService:
             # Extract text
             extracted_text = extract_text(target_file_path)
 
-            # Chunk text
-            raw_chunks = chunk_text(extracted_text, chunk_size=1000, chunk_overlap=100)
+            # Chunk text (Target 900, Max 1000, Min 500, Overlap 100)
+            raw_chunks = chunk_text(
+                extracted_text, 
+                target_size=900, 
+                max_size=1000, 
+                min_size=500, 
+                overlap=100
+            )
 
             # Persist chunks to PostgreSQL
             chunks_payload = [
@@ -156,10 +163,12 @@ class DocumentService:
             logger.info(f"Document '{doc.id}' status updated to PROCESSED.")
 
         except PDFExtractionError as pe:
+            self.db.rollback()
             logger.error(f"PDF extraction failed for document '{doc.id}': {pe}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
         except Exception as e:
+            self.db.rollback()
             logger.error(f"Unexpected error during PDF text processing/chunking for document '{doc.id}': {e}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
