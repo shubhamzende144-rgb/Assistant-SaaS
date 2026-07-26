@@ -1,14 +1,35 @@
+import { BaseUser } from '@campus-ai/types';
+
 export interface SDKConfig {
-  baseUrl: string;
+  baseUrl?: string;
   getToken?: () => string | null;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  collegeId: string;
+  role: 'STUDENT' | 'COLLEGE_ADMIN' | 'FACULTY' | 'SUPER_ADMIN';
+  permissions: string[];
+  studentIdNumber?: string;
+  department?: string;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  user_profile: UserProfile;
 }
 
 export class CampusAIClient {
   private baseUrl: string;
   private getToken?: () => string | null;
 
-  constructor(config: SDKConfig) {
-    this.baseUrl = config.baseUrl;
+  constructor(config: SDKConfig = {}) {
+    this.baseUrl = config.baseUrl || 'http://localhost:8000';
     this.getToken = config.getToken;
   }
 
@@ -29,19 +50,72 @@ export class CampusAIClient {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({ message: 'API Request failed' }));
-      throw new Error(errorData.message || `HTTP error ${response.status}`);
+      const errorData = await response.json().catch(() => ({ detail: 'API request failed' }));
+      throw new Error(errorData.detail || errorData.message || `HTTP error ${response.status}`);
     }
 
     return response.json();
   }
 
-  // Auth endpoints
-  async login(credentials: Record<string, unknown>) {
-    return this.request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) });
+  // Authentication endpoints
+  async login(payload: { email: string; password: string; portal_type?: string }): Promise<AuthResponse> {
+    return this.request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: payload.email,
+        password: payload.password,
+        portal_type: payload.portal_type || 'STUDENT',
+      }),
+    });
   }
 
-  // Student Chat endpoints
+  async registerStudent(payload: Record<string, unknown>): Promise<AuthResponse> {
+    return this.request('/auth/register/student', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async registerAdmin(payload: Record<string, unknown>): Promise<AuthResponse> {
+    return this.request('/auth/register/admin', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async refreshToken(refreshToken: string): Promise<AuthResponse> {
+    return this.request('/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+  }
+
+  async logout(refreshToken: string): Promise<{ message: string }> {
+    return this.request('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+  }
+
+  async getMe(): Promise<UserProfile> {
+    return this.request('/auth/me');
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    return this.request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    return this.request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token, new_password: newPassword }),
+    });
+  }
+
+  // Chat & Document endpoints
   async sendChatMessage(sessionId: string, message: string) {
     return this.request('/chat/message', {
       method: 'POST',
@@ -49,7 +123,6 @@ export class CampusAIClient {
     });
   }
 
-  // Document management endpoints
   async listDocuments() {
     return this.request('/documents');
   }
