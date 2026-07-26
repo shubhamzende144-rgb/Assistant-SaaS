@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
-  MessageSquareBot, 
+  Bot, 
   User, 
   Link2, 
   Bell, 
@@ -21,7 +21,7 @@ export function StudentSidebar() {
 
   const navItems = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'AI Chat Assistant', href: '/chat', icon: MessageSquareBot, badge: 'RAG Pro' },
+    { name: 'AI Chat Assistant', href: '/chat', icon: Bot, badge: 'RAG Pro' },
     { name: 'Integrations & ERP', href: '/connections', icon: Link2, badge: '3 Active' },
     { name: 'Notifications', href: '/notifications', icon: Bell, unread: 4 },
     { name: 'Student Profile', href: '/profile', icon: User },
@@ -104,3 +104,5 @@ export function StudentSidebar() {
     </aside>
   );
 }
+
+export default StudentSidebar;

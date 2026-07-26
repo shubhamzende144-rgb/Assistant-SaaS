@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { StudentSidebar } from '../components/Sidebar';
 import { 
   Sparkles, 
-  MessageSquareBot, 
+  Bot, 
   BookOpen, 
   Calendar, 
   CheckCircle2, 
@@ -51,7 +51,7 @@ export default function StudentDashboardPage() {
             href="/chat"
             className="self-start md:self-auto px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-xs shadow-lg shadow-indigo-600/30 transition flex items-center gap-2"
           >
-            <MessageSquareBot className="w-4 h-4" /> Ask CampusAI Assistant
+            <Bot className="w-4 h-4" /> Ask CampusAI Assistant
           </Link>
         </div>
 
@@ -129,7 +129,7 @@ export default function StudentDashboardPage() {
           <div className="space-y-4 p-6 rounded-2xl bg-slate-900/60 border border-slate-800">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold flex items-center gap-2">
-                <MessageSquareBot className="w-4 h-4 text-purple-400" /> Recent RAG Chats
+                <Bot className="w-4 h-4 text-purple-400" /> Recent RAG Chats
               </h2>
               <Link href="/chat" className="text-xs text-purple-400 hover:underline">View All</Link>
             </div>

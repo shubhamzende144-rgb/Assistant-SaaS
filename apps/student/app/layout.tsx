@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'CampusAI - Student Portal',
@@ -8,8 +9,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="antialiased bg-background text-foreground font-sans min-h-screen">
+    <html lang="en" className="dark">
+      <body className="antialiased bg-slate-950 text-slate-100 font-sans min-h-screen">
         {children}
       </body>
     </html>

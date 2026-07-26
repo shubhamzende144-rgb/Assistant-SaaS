@@ -3,23 +3,17 @@
 import React, { useState } from 'react';
 import { 
   Sparkles, 
-  Bot, 
   Zap, 
   ShieldCheck, 
-  FileText, 
   ArrowRight, 
   CheckCircle2, 
   GraduationCap, 
   Database, 
   Search, 
-  Layers, 
-  Cpu,
-  ChevronRight,
-  UserCheck
+  Cpu
 } from 'lucide-react';
 
 export default function LandingPage() {
-  const [activeTab, setActiveTab] = useState<'rag' | 'erp' | 'security'>('rag');
   const [searchPrompt, setSearchPrompt] = useState('What are the CS301 midterm exam policies and library book return rules?');
   const [isSearching, setIsSearching] = useState(false);
   const [searchResult, setSearchResult] = useState<string | null>(null);
@@ -58,13 +52,13 @@ export default function LandingPage() {
 
           <div className="flex items-center space-x-4">
             <a 
-              href="http://localhost:3000/login" 
+              href="http://localhost:3001/login" 
               className="text-xs font-semibold text-slate-300 hover:text-white transition px-3 py-2"
             >
               Sign In
             </a>
             <a 
-              href="http://localhost:3000" 
+              href="http://localhost:3001" 
               className="text-xs font-semibold px-4 py-2 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5"
             >
               Launch Student Portal <ArrowRight className="w-3.5 h-3.5" />
@@ -96,13 +90,13 @@ export default function LandingPage() {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
             <a 
-              href="http://localhost:3000" 
+              href="http://localhost:3001" 
               className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-xl shadow-indigo-600/30 transition flex items-center justify-center gap-2"
             >
               Explore Student Assistant <ArrowRight className="w-4 h-4" />
             </a>
             <a 
-              href="http://localhost:3001" 
+              href="http://localhost:3002" 
               className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-semibold text-sm transition flex items-center justify-center gap-2"
             >
               <Cpu className="w-4 h-4 text-purple-400" /> College Admin Control Panel
