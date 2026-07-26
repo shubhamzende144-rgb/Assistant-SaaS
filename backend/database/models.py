@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import (
-    Column, String, Boolean, Integer, DateTime, ForeignKey, Text, JSON, Float, Table
+    Column, String, Boolean, Integer, DateTime, ForeignKey, Text, JSON, Float, Table, Index, UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from .base import Base
@@ -23,21 +23,21 @@ class College(Base):
     id = Column(String, primary_key=True, default=generate_uuid)
     name = Column(String(255), nullable=False)
     slug = Column(String(100), unique=True, nullable=False, index=True)
-    domain = Column(String(255), unique=True, nullable=False)
+    domain = Column(String(255), unique=True, nullable=False, index=True)
     city = Column(String(100), nullable=True)
     state = Column(String(100), nullable=True)
     country = Column(String(100), nullable=True)
     logo_url = Column(Text, nullable=True)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
-    admins = relationship("Admin", back_populates="college")
-    students = relationship("Student", back_populates="college")
-    documents = relationship("Document", back_populates="college")
-    settings = relationship("Setting", back_populates="college", uselist=False)
-    subscriptions = relationship("Subscription", back_populates="college")
+    admins = relationship("Admin", back_populates="college", cascade="all, delete-orphan")
+    students = relationship("Student", back_populates="college", cascade="all, delete-orphan")
+    documents = relationship("Document", back_populates="college", cascade="all, delete-orphan")
+    settings = relationship("Setting", back_populates="college", uselist=False, cascade="all, delete-orphan")
+    subscriptions = relationship("Subscription", back_populates="college", cascade="all, delete-orphan")
 
 
 class Permission(Base):
@@ -47,7 +47,7 @@ class Permission(Base):
     name = Column(String(100), nullable=False, unique=True)
     code = Column(String(100), nullable=False, unique=True, index=True)
     description = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Role(Base):
@@ -57,7 +57,7 @@ class Role(Base):
     college_id = Column(String, ForeignKey("colleges.id", ondelete="CASCADE"), nullable=True, index=True)
     name = Column(String(100), nullable=False)
     role_type = Column(String(50), nullable=False)  # STUDENT, COLLEGE_ADMIN, FACULTY, SUPER_ADMIN
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     permissions = relationship("Permission", secondary=role_permissions)
 
@@ -67,17 +67,21 @@ class Admin(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     college_id = Column(String, ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False, index=True)
-    role_id = Column(String, ForeignKey("roles.id"), nullable=True)
+    role_id = Column(String, ForeignKey("roles.id", ondelete="SET NULL"), nullable=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(255), nullable=False)
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     department = Column(String(100), nullable=True)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     college = relationship("College", back_populates="admins")
+
+    __table_args__ = (
+        Index("ix_admins_college_email", "college_id", "email"),
+    )
 
 
 class Student(Base):
@@ -85,7 +89,7 @@ class Student(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     college_id = Column(String, ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False, index=True)
-    role_id = Column(String, ForeignKey("roles.id"), nullable=True)
+    role_id = Column(String, ForeignKey("roles.id", ondelete="SET NULL"), nullable=True)
     student_id_number = Column(String(100), nullable=False, index=True)
     email = Column(String(255), unique=True, nullable=False, index=True)
     hashed_password = Column(String(255), nullable=False)
@@ -95,11 +99,16 @@ class Student(Base):
     enrollment_year = Column(Integer, nullable=True)
     semester = Column(Integer, nullable=True)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     college = relationship("College", back_populates="students")
-    connections = relationship("Connection", back_populates="student")
+    connections = relationship("Connection", back_populates="student", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("ix_students_college_email", "college_id", "email"),
+        Index("ix_students_college_student_num", "college_id", "student_id_number"),
+    )
 
 
 class Document(Base):
@@ -114,11 +123,15 @@ class Document(Base):
     chunk_count = Column(Integer, default=0)
     is_indexed = Column(Boolean, default=False)
     uploaded_by_user_id = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     college = relationship("College", back_populates="documents")
     chunks = relationship("DocumentChunk", back_populates="document", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("ix_documents_college_created", "college_id", "created_at"),
+    )
 
 
 class DocumentChunk(Base):
@@ -132,9 +145,13 @@ class DocumentChunk(Base):
     token_count = Column(Integer, nullable=False)
     vector_id = Column(String(255), nullable=True, index=True)  # ChromaDB vector reference ID
     chunk_metadata = Column(JSON, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     document = relationship("Document", back_populates="chunks")
+
+    __table_args__ = (
+        Index("ix_document_chunks_college_doc", "college_id", "document_id"),
+    )
 
 
 class WebsitePage(Base):
@@ -147,7 +164,7 @@ class WebsitePage(Base):
     crawled_content = Column(Text, nullable=True)
     http_status = Column(Integer, nullable=True)
     last_crawled_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class ChatHistory(Base):
@@ -162,7 +179,11 @@ class ChatHistory(Base):
     citations = Column(JSON, nullable=True)
     tokens_used = Column(Integer, nullable=True)
     latency_ms = Column(Float, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_chat_college_student_session", "college_id", "student_id", "session_id"),
+    )
 
 
 class Notification(Base):
@@ -174,7 +195,7 @@ class Notification(Base):
     title = Column(String(255), nullable=False)
     message = Column(Text, nullable=False)
     is_read = Column(Boolean, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Connection(Base):
@@ -188,9 +209,13 @@ class Connection(Base):
     auth_credentials_encrypted = Column(Text, nullable=True)
     is_connected = Column(Boolean, default=True)
     last_synced_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     student = relationship("Student", back_populates="connections")
+
+    __table_args__ = (
+        UniqueConstraint("student_id", "provider_type", name="uq_student_provider"),
+    )
 
 
 class APIKey(Base):
@@ -202,7 +227,7 @@ class APIKey(Base):
     key_hash = Column(String(255), unique=True, nullable=False, index=True)
     is_active = Column(Boolean, default=True)
     expires_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class ConnectorLog(Base):
@@ -215,7 +240,7 @@ class ConnectorLog(Base):
     records_synced = Column(Integer, default=0)
     error_message = Column(Text, nullable=True)
     duration_ms = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class CrawlJob(Base):
@@ -227,7 +252,7 @@ class CrawlJob(Base):
     status = Column(String(50), default="PENDING")  # PENDING, RUNNING, COMPLETED, FAILED
     pages_crawled = Column(Integer, default=0)
     error_log = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     completed_at = Column(DateTime, nullable=True)
 
 
@@ -240,7 +265,7 @@ class Upload(Base):
     stored_path = Column(Text, nullable=False)
     file_size_bytes = Column(Integer, nullable=False)
     uploaded_by_user_id = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Setting(Base):
@@ -256,8 +281,8 @@ class Setting(Base):
     enable_lms_sync = Column(Boolean, default=True)
     enable_library_sync = Column(Boolean, default=True)
     vector_db_collection_name = Column(String(100), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     college = relationship("College", back_populates="settings")
 
@@ -272,7 +297,7 @@ class Subscription(Base):
     stripe_customer_id = Column(String(255), nullable=True)
     stripe_subscription_id = Column(String(255), nullable=True)
     current_period_end = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     college = relationship("College", back_populates="subscriptions")
 
@@ -288,7 +313,11 @@ class AuditLog(Base):
     resource_id = Column(String, nullable=True)
     details = Column(JSON, nullable=True)
     ip_address = Column(String(50), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    __table_args__ = (
+        Index("ix_audit_college_action", "college_id", "action"),
+    )
 
 
 class Session(Base):
@@ -300,7 +329,7 @@ class Session(Base):
     ip_address = Column(String(50), nullable=True)
     user_agent = Column(Text, nullable=True)
     expires_at = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class RefreshToken(Base):
@@ -311,4 +340,4 @@ class RefreshToken(Base):
     token_hash = Column(String(255), unique=True, nullable=False, index=True)
     is_revoked = Column(Boolean, default=False)
     expires_at = Column(DateTime, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
