@@ -40,5 +40,9 @@
     "chromadb"
   ],
   "author": "CampusAI Team",
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "framer-motion": "^12.42.2",
+    "lucide-react": "^1.27.0"
+  }
 }
