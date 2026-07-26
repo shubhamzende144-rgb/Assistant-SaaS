@@ -1,5 +1,6 @@
 import os
 import uuid
+import time
 import logging
 from datetime import datetime
 from typing import List, Optional
@@ -12,6 +13,7 @@ from database.repositories.department_repository import DepartmentRepository
 from database.models import Document, User
 from app.processing.pdf_extractor import extract_text, PDFExtractionError
 from app.processing.chunker import chunk_text
+from app.processing.embedder import EmbeddingService, EmbeddingGenerationError
 from .schemas import DocumentResponse
 
 logger = logging.getLogger(__name__)
@@ -22,7 +24,7 @@ ALLOWED_MIME_TYPES = ["application/pdf"]
 STORAGE_BASE_DIR = os.getenv("LOCAL_STORAGE_BASE_PATH", "./storage")
 
 class DocumentService:
-    """Service class encapsulating Document file upload, text extraction, semantic chunking, and metadata management."""
+    """Service class encapsulating Document file upload, text extraction, semantic chunking, and embedding generation."""
 
     def __init__(self, db: Session):
         self.db = db
@@ -40,8 +42,8 @@ class DocumentService:
     ) -> DocumentResponse:
         """
         Uploads a PDF document to local storage, saves metadata in PostgreSQL,
-        executes text extraction and chunking (target 900, max 1000, min 500, overlap 100),
-        and persists chunks to PostgreSQL with transaction rollback safety.
+        executes text extraction, chunking, and in-memory vector embedding generation,
+        persisting chunks to PostgreSQL with transaction safety.
 
         Restricted to Admin / Super Admin roles.
         """
@@ -116,7 +118,7 @@ class DocumentService:
         doc = self.doc_repo.create(doc_attributes)
         logger.info(f"Document '{doc.title}' ({doc.file_name}, {file_size} bytes) uploaded to {target_file_path}")
 
-        # 6. Execute PDF Text Extraction & Semantic Chunking Pipeline
+        # 6. Execute PDF Text Extraction, Chunking, & In-Memory Embedding Pipeline
         try:
             doc = self.doc_repo.update(doc, {"status": "processing"})
             logger.info(f"Document '{doc.id}' status updated to PROCESSING")
@@ -153,6 +155,22 @@ class DocumentService:
                     f"Document '{doc.id}' successfully chunked & persisted to DB: "
                     f"Total Chunks: {num_chunks}, Average Chunk Size: {avg_chunk_size} characters."
                 )
+
+                # Generate in-memory vector embeddings
+                embedder = EmbeddingService.get_instance()
+                chunk_texts = [c.text for c in created_chunks]
+
+                emb_start = time.time()
+                in_memory_embeddings = embedder.generate_embeddings(chunk_texts)
+                emb_elapsed = time.time() - emb_start
+                emb_dim = len(in_memory_embeddings[0]) if in_memory_embeddings else 0
+
+                logger.info(
+                    f"Embedding Pipeline for Document '{doc.id}': "
+                    f"Processed {len(in_memory_embeddings)} chunks | "
+                    f"Embedding Dimension: {emb_dim}d | "
+                    f"Processing Time: {emb_elapsed:.3f}s"
+                )
             else:
                 logger.warning(f"No text chunks generated for Document '{doc.id}'.")
 
@@ -167,9 +185,14 @@ class DocumentService:
             logger.error(f"PDF extraction failed for document '{doc.id}': {pe}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
+        except EmbeddingGenerationError as ee:
+            self.db.rollback()
+            logger.error(f"Embedding generation failed for document '{doc.id}': {ee}")
+            doc = self.doc_repo.update(doc, {"status": "failed"})
+
         except Exception as e:
             self.db.rollback()
-            logger.error(f"Unexpected error during PDF text processing/chunking for document '{doc.id}': {e}")
+            logger.error(f"Unexpected error during PDF text processing/chunking/embedding for document '{doc.id}': {e}")
             doc = self.doc_repo.update(doc, {"status": "failed"})
 
         return DocumentResponse.model_validate(doc)
